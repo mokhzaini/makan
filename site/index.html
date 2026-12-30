@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Makan Nearby</title>
+<meta name="description" content="Food spots from Best Food Malaysia videos, sorted by how close they are to you.">
+<meta name="theme-color" content="#ffc61a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main id="app">
+  <header>
+    <div class="brand"><h1>Makan Nearby</h1><button id="install" type="button" hidden>Install app</button></div>
+    <form id="form" role="search" autocomplete="off">
+      <input id="q" type="search" enterkeyhint="search" placeholder="Area, mall, dish or shop" aria-label="Search by area, mall, dish or shop" aria-controls="hints">
+      <button id="me" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 3 10.5l7.6 2.9L13.500 21z"/></svg>Near me</button>
+      <div id="hints" hidden></div>
+    </form>
+  </header>
+  <div id="bar">
+    <div id="radius" role="group" aria-label="Distance"></div>
+    <label class="chip"><input id="food" type="checkbox" checked>Food</label>
+  </div>
+  <section id="mapbox" aria-label="Map"><div id="map"></div><button id="grow" type="button" aria-pressed="false">Bigger map</button></section>
+  <section id="results" aria-label="Places">
+    <div id="status" role="status"></div>
+    <ol id="list"></ol>
+    <button id="more" type="button" hidden>Show more</button>
+    <footer id="foot"></footer>
+  </section>
+</main>
+<script src="vendor/leaflet.js"></script>
+<script src="vendor/leaflet.markercluster.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
