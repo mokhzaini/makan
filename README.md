@@ -4,33 +4,33 @@ Type where you are, or tap **Near me**, and see the food spots from [Best Food M
 
 ## Put it online
 
-1. Sign in to [github.com](https://github.com) and create a new repository, for example `makan`. Choose **Public**, because free hosting needs that. Add nothing else to it.
-2. On the new repository's page, click **uploading an existing file**. Open the unzipped `makan-map` folder, select everything inside it, drag it in, and click **Commit changes**.
-3. Open **Settings > Pages**. Under **Source**, choose **GitHub Actions**.
-4. Go back to the **Code** tab and choose **Add file > Create new file**. Name it exactly `.github/workflows/update.yml`. Paste in all the text from `COPY-ME-workflow.txt`, then click **Commit changes**.
-5. Open the **Actions** tab and wait for the green tick. Your app is at `https://YOUR-NAME.github.io/makan/`.
+GitHub keeps the files. Cloudflare hosts the app and runs the nightly update. Both are free.
 
-Step 4 is separate because GitHub's upload page skips folders whose names start with a dot.
+1. Put these files in a GitHub repository named `makan`.
+2. Sign up at [dash.cloudflare.com](https://dash.cloudflare.com). Open **Workers & Pages > Create application > GitHub**, connect GitHub, and pick `makan`.
+3. Keep the project name `makan` and the deploy command `npx wrangler deploy`. Set the build command to `node scripts/update.mjs`. Click **Save and Deploy**.
+4. Open the `workers.dev` address it gives you. It shows a starter list from about 100 videos.
 
-At this point the app shows a starter list from about 100 videos.
+## Read the whole channel
 
-## Read the whole channel (free YouTube key)
+In the Worker, open **Settings > Build > Build variables and secrets** and add:
 
-Use a personal Google account. School and work accounts often block this.
+| Name | Value | Type |
+| --- | --- | --- |
+| `YOUTUBE_API_KEY` | Free key for YouTube Data API v3 from [console.cloud.google.com](https://console.cloud.google.com) | Secret |
+| `GEOAPIFY_KEY` | Free key from [myprojects.geoapify.com](https://myprojects.geoapify.com), for exact pins | Secret |
+| `SITE_URL` | The app's own address, so lookups from earlier nights are kept | Text |
 
-1. Go to [console.cloud.google.com](https://console.cloud.google.com) and create a project. It does not need a billing account.
-2. Search for **YouTube Data API v3** and click **Enable**.
-3. Go to **APIs & Services > Credentials > Create credentials > API key**. Restrict it to YouTube Data API v3, leave application restrictions on **None**, and click **Create**. Copy the key.
-4. In your GitHub repository, open **Settings > Secrets and variables > Actions > New repository secret**. Name it `YOUTUBE_API_KEY` and paste the key. Never put the key in a file, because the repository is public.
-5. Open **Actions > Update and publish > Run workflow**.
+Then start a new build. A build looks up addresses for up to 14 minutes, newest videos first. With the Geoapify key that is about 2,000 a night, so the whole channel takes a few nights. Without it, OpenStreetMap's limit is 4 a minute, about 55 a night, which takes months. Until its turn comes, a place shows as "somewhere in Puchong", say.
 
-From then on it updates itself every night at about 3:43 am Malaysia time.
+Never put a key in a file, because the repository is public.
 
-## Get exact pins sooner (optional, free)
+## Update every night by itself
 
-Most addresses need a map lookup. By default the nightly run uses OpenStreetMap, whose rules allow scheduled scripts only 4 lookups a minute, so it does 230 a night, newest videos first. Until its turn comes, a place shows as "somewhere in Puchong", say. The whole channel takes roughly two to three weeks.
+1. In the Worker, open **Settings > Builds > Deploy Hooks**. Create one for the `main` branch and copy its address.
+2. Open **Settings > Variables and Secrets > Add**. Choose **Secret**, name it `DEPLOY_HOOK_URL`, paste the address, and click **Deploy**.
 
-To finish in a few nights, get a free key at [geoapify.com](https://www.geoapify.com) (3,000 lookups a day, no card) and save it as a second secret named `GEOAPIFY_KEY`.
+It then rebuilds at 3:43 am Malaysia time. Change the time in `wrangler.jsonc` (it is in UTC).
 
 ## Put it on your phone
 
@@ -57,7 +57,7 @@ Edit `data/fixes.json`. Use the shop's name as shown in the app, or the video's 
 | `scripts/parse.mjs` | Reads place, address, hours and price from a video's title and description |
 | `scripts/places.mjs` | Decides where the pin goes |
 | `scripts/update.mjs` | The nightly update |
-| `COPY-ME-workflow.txt` | The text for `.github/workflows/update.yml`, which runs the update and publishes the site |
+| `worker.js`, `wrangler.jsonc` | Cloudflare settings and the nightly trigger |
 
 To follow another channel, change `CHANNEL` in `scripts/update.mjs`.
 

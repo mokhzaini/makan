@@ -1,5 +1,6 @@
 // Builds site/data/places.json. Run: node scripts/update.mjs [--lookups N]
 //   YOUTUBE_API_KEY  reads the whole channel (free key). Without it, the starter videos are used.
+//   SITE_URL         the app's own address, so lookups from earlier nights are kept.
 //   GEOAPIFY_KEY     optional, faster address lookups (free key, no card). Without it, OpenStreetMap is used.
 import fs from 'node:fs';
 import { parseVideo, norm, expand } from './parse.mjs';
@@ -12,7 +13,10 @@ const arg = process.argv.indexOf('--lookups');
 const BUDGET = arg > 0 ? +process.argv[arg + 1] : GEOAPIFY ? 2500 : 230;
 // OpenStreetMap asks scripts that run on a schedule to stay at 4 lookups a minute.
 const GAP = GEOAPIFY ? 260 : 15000;
-const AGENT = `makan-map/1.0 (${process.env.GITHUB_REPOSITORY ? 'https://github.com/' + process.env.GITHUB_REPOSITORY : 'personal food map'})`;
+// Cloudflare stops a build at 20 minutes, so leave time to publish.
+const STOP_AT = Date.now() + (process.env.WORKERS_CI ? 14 : 80) * 60000;
+const SITE = (process.env.SITE_URL || '').trim().replace(/\/+$/, '').replace(/^(?!https?:)(?=.)/, 'https://');
+const AGENT = `makan-map/1.0 (${SITE || 'personal food map'})`;
 
 const root = new URL('..', import.meta.url);
 const read = (p, d) => { try { return JSON.parse(fs.readFileSync(new URL(p, root), 'utf8')); } catch (e) { if (d !== undefined && e.code === 'ENOENT') return d; throw e; } };
@@ -50,6 +54,13 @@ async function lookup(q) {
 const areas = read('site/data/areas.json');
 const index = indexAreas(areas);
 const cache = read('data/lookups.json', {});
+if (SITE) {
+  // Each build starts from a clean copy, so pick up what the live site already knows.
+  const r = await fetch(SITE + '/data/lookups.json', { cache: 'no-store' });
+  if (r.ok) Object.assign(cache, await r.json());
+  else if (r.status !== 404) throw new Error(`Could not read ${SITE}/data/lookups.json (${r.status}). Stopping so earlier lookups are not lost.`);
+  console.log(`${Object.keys(cache).length} address lookups known so far`);
+}
 const fixes = read('data/fixes.json', {});
 const videos = YT ? await channelVideos() : read('data/seed-videos.json');
 console.log(`${videos.length} videos ${YT ? 'from YouTube' : '(starter set: no YouTube key yet)'}`);
@@ -74,7 +85,7 @@ if (BUDGET > 0) outer: for (const s of spots) {
   for (;;) {
     const m = locate(s.pl, s.v.title, index, cache).missing;
     if (!m.length) break;
-    if (used >= BUDGET || fails >= 5) break outer;
+    if (used >= BUDGET || fails >= 5 || Date.now() > STOP_AT) break outer;
     try { cache[m[0].toLowerCase()] = { d: new Date().toISOString().slice(0, 10), r: await lookup(m[0]) }; fails = 0; }
     catch (e) { fails++; console.warn('Lookup failed:', e.message); await wait(GAP * 4); }
     if (++used % 25 === 0) save();
@@ -82,6 +93,7 @@ if (BUDGET > 0) outer: for (const s of spots) {
   }
 }
 if (used) save();
+write('site/data/lookups.json', JSON.stringify(cache));
 
 // One entry per place, holding every video about it.
 const list = []; const byKey = new Map();
