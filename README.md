@@ -21,7 +21,7 @@ In the Worker, open **Settings > Build > Build variables and secrets** and add:
 | `GEOAPIFY_KEY` | Free key from [myprojects.geoapify.com](https://myprojects.geoapify.com), for exact pins | Secret |
 | `SITE_URL` | The app's own address, so lookups from earlier nights are kept | Text |
 
-Then start a new build. A build looks up addresses for up to 14 minutes, newest videos first. With the Geoapify key that is about 2,000 a night, so the whole channel takes a few nights. Without it, OpenStreetMap's limit is 4 a minute, about 55 a night, which takes months. Until its turn comes, a place shows as "somewhere in Puchong", say.
+Then start a new build. A build looks up addresses for up to 14 minutes, newest videos first. With the Geoapify key that is up to 2,500 a night, so the whole channel takes a few nights. Without it, OpenStreetMap's limit is 4 a minute, about 55 a night, which takes months. Until its turn comes, a place shows as "somewhere in Puchong", say.
 
 Never put a key in a file, because the repository is public.
 

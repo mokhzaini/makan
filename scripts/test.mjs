@@ -31,4 +31,10 @@ const lk = r => ({ d: '2026-01-01', r });
 assert.equal(at({ name: 'Mamam Place', address: 'Lorong Raja Bot, Chow Kit, KL' }, { 'mamam place, kuala lumpur': lk([[3.14556, 101.70961, 'restaurant', 'Mamam Place']]), 'lorong raja bot, chow kit': lk([[3.16468, 101.70057, 'unclassified', 'Lorong Raja Bot']]) }).how, 'street');
 // A namesake in another state is refused.
 assert.equal(at({ name: 'Ding Dang', address: 'Kepong Kuala Lumpur' }, { 'ding dang, kuala lumpur': lk([[5.4, 100.3, 'shop', 'Ding Dang']]) }).how, 'area');
+// A chain with branches everywhere is not pinned to a random one.
+const scoops = lk([[3.13, 101.67, 'amenity', 'Inside Scoop'], [5.41, 100.33, 'amenity', 'Inside Scoop']]);
+assert.equal(at({ name: 'Inside Scoop', address: '' }, { 'inside scoop': scoops }).how, null);
+assert.equal(at({ name: 'Xiamen University Malaysia', address: '' }, { 'xiamen university malaysia': lk([[2.83, 101.7, 'amenity', 'Xiamen University Malaysia']]) }).how, 'exact');
+// A known street is used even while the shop's name is still waiting for its lookup.
+assert.equal(at({ name: 'Kedai X', address: 'Jalan SS 2/66, Petaling Jaya' }, { 'jalan ss 2/66, petaling jaya': lk([[3.1197, 101.6204, 'street', 'Jalan SS 2/66']]) }).how, 'street');
 console.log('All checks passed');

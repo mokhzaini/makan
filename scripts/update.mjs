@@ -81,17 +81,35 @@ const stale = new Date(Date.now() - 150 * 864e5).toISOString().slice(0, 10);
 for (const [k, c] of Object.entries(cache)) if (!c.r.length && c.d < stale) delete cache[k];
 let used = 0, fails = 0;
 const save = () => write('data/lookups.json', '{\n' + Object.keys(cache).sort().map(k => JSON.stringify(k) + ':' + JSON.stringify(cache[k])).join(',\n') + '\n}\n');
-if (BUDGET > 0) outer: for (const s of spots) {
-  for (;;) {
-    const m = locate(s.pl, s.v.title, index, cache).missing;
-    if (!m.length) break;
-    if (used >= BUDGET || fails >= 5 || Date.now() > STOP_AT) break outer;
-    try { cache[m[0].toLowerCase()] = { d: new Date().toISOString().slice(0, 10), r: await lookup(m[0]) }; fails = 0; }
-    catch (e) { fails++; console.warn('Lookup failed:', e.message); await wait(GAP * 4); }
-    if (++used % 25 === 0) save();
-    await wait(GAP);
-  }
+// Street addresses first (one lookup, reliable pin), then landmarks, then shop names.
+const pinned = how => ['exact', 'street', 'near'].includes(how);
+const ROUNDS = [
+  g => pinned(g.how) ? null : g.missing.find(m => m.kind === 'street'),
+  g => pinned(g.how) ? null : g.missing.find(m => m.kind === 'street'),
+  g => pinned(g.how) ? null : g.missing.find(m => m.kind === 'near'),
+  g => g.how === 'exact' ? null : g.missing.find(m => m.kind === 'exact' && !m.loose),
+  g => pinned(g.how) ? null : g.missing.find(m => m.kind === 'exact'),
+];
+let slot = 0;
+const done = () => used >= BUDGET || fails >= 5 || Date.now() > STOP_AT;
+for (const next of ROUNDS) {
+  if (done()) break;
+  const queue = new Map();
+  for (const s of spots) { const m = next(locate(s.pl, s.v.title, index, cache)); if (m && !queue.has(m.q.toLowerCase())) queue.set(m.q.toLowerCase(), m.q); }
+  const todo = [...queue.values()];
+  const run = async () => {
+    while (todo.length && !done()) {
+      const q = todo.shift(); used++;
+      slot = Math.max(Date.now(), slot + GAP);
+      await wait(slot - Date.now());
+      try { cache[q.toLowerCase()] = { d: new Date().toISOString().slice(0, 10), r: await lookup(q) }; fails = 0; }
+      catch (e) { fails++; console.warn('Lookup failed:', e.message); }
+    }
+  };
+  await Promise.all(Array.from({ length: GEOAPIFY ? 6 : 1 }, run));
+  save();
 }
+if (fails >= 5) console.warn('Stopped looking up addresses: the service refused 5 in a row. The rest will be done next time.');
 if (used) save();
 write('site/data/lookups.json', JSON.stringify(cache));
 
@@ -100,7 +118,7 @@ const list = []; const byKey = new Map();
 let waiting = 0;
 for (const { v, p, pl } of spots) {
   const g = locate(pl, v.title, index, cache);
-  if (g.missing.length) waiting++;
+  if (g.missing.length && !pinned(g.how)) waiting++;
   const name = expand(pl.name) === pl.name ? pl.name : pl.name.replace(/\s+(KL|PJ|JB)$/, '');
   const fix = fixes[name] || fixes[v.id];
   if (fix === 'hide') continue;
@@ -124,6 +142,6 @@ const c = list.reduce((o, x) => (o[x.how || 'none'] = (o[x.how || 'none'] || 0) 
 console.log(`${list.length} places`, c, `| ${used} lookups done, ${waiting} places still waiting for one`);
 if (process.argv.includes('--show')) {
   for (const x of list) console.log([x.how || '-', x.n || '·', x.a, x.r, x.at?.join(',')].join(' | '));
-  const pend = new Set(); for (const s of spots) for (const q of locate(s.pl, s.v.title, index, cache).missing) pend.add(q);
+  const pend = new Set(); for (const s of spots) for (const q of locate(s.pl, s.v.title, index, cache).missing) pend.add(q.q);
   console.log('PENDING', [...pend].join('|'));
 }

@@ -100,39 +100,40 @@ export function accept(look, results, ctx) {
     if (!ctx.area && !ctx.state && words(look.want).length < 2) continue; // one common word, anywhere in the country
     // A long main road only narrows it down.
     const how = look.kind === 'street' && /^(?:trunk|primary|motorway)/.test(r[2]) ? 'road' : look.kind;
-    if (how === look.kind && how !== 'street') return { at, how };
-    good.push({ at, how });
+    good.push({ at: at.map(n => +n.toFixed(5)), how });
+  }
+  if (!good.length) return null;
+  if (look.kind !== 'street') {
+    // A chain with several branches, and nothing says which one: don't guess.
+    if (ctx.area?.kind !== 'suburb' && good.some(g => km(g.at, good[0].at) > 2)) return null;
+    return good[0];
   }
   // A street comes back in several stretches: take the most central one.
   const sum = g => good.reduce((t, o) => t + km(g.at, o.at), 0);
-  return good.sort((x, y) => sum(x) - sum(y))[0] || null;
+  return good.sort((x, y) => sum(x) - sum(y))[0];
 }
 
-/** Resolves a place from cached lookups; also reports lookups that are still missing. */
+/** Resolves a place from the lookups known so far, and lists the ones still worth making. */
 export function locate(place, extraText, index, cache) {
   let ctx = findArea(`${place.name}, ${place.address}`, index);
   if (!ctx.area) { const more = findArea(extraText, index); ctx = { area: more.area?.kind === 'mall' ? null : more.area, city: more.city, state: ctx.state || more.state }; }
   const label = ctx.area?.name || ctx.state?.name || '';
   if (ctx.area?.kind === 'mall') return { at: ctx.area.at, how: 'mall', label, missing: [] };
-  const looks = lookups(place, ctx, index);
-  for (const [i, l] of looks.entries()) {
-    const c = cache[l.q.toLowerCase()];
-    if (!c) return { at: ctx.area?.at || null, how: ctx.area ? (ctx.area.kind === 'city' ? 'city' : 'area') : null, label, missing: looks.slice(i, i + 1).map(x => x.q) };
-    const got = accept(l, c.r, ctx);
+  const looks = lookups(place, ctx, index), known = l => cache[l.q.toLowerCase()];
+  const missing = looks.filter(l => !known(l)).map(l => ({ q: l.q, kind: l.kind, loose: !ctx.area && !ctx.state }));
+  for (const l of looks) {
+    const got = known(l) && accept(l, known(l).r, ctx);
     if (!got) continue;
     if (got.how === 'exact') {
       // Same shop name, different branch? The street in the address decides.
-      const st = looks.filter(x => x.kind === 'street');
-      for (const x of st) {
-        const sc = cache[x.q.toLowerCase()];
-        if (!sc) return { ...got, label, missing: [x.q] };
-        const road = accept(x, sc.r, ctx);
+      for (const x of looks.filter(o => o.kind === 'street' && known(o))) {
+        const road = accept(x, known(x).r, ctx);
         if (!road) continue;
-        if (road.how === 'street' && Math.min(...sc.r.map(r => km(got.at, r))) > 1.2) return { ...road, label, missing: [] };
+        if (road.how === 'street' && Math.min(...known(x).r.map(r => km(got.at, r))) > 1.2) return { ...road, label, missing };
         break;
       }
     }
-    return { ...got, label, missing: [] };
+    return { ...got, label, missing };
   }
-  return { at: ctx.area?.at || null, how: ctx.area ? (ctx.area.kind === 'city' ? 'city' : 'area') : null, label, missing: [] };
+  return { at: ctx.area?.at || null, how: ctx.area ? (ctx.area.kind === 'city' ? 'city' : 'area') : null, label, missing };
 }
